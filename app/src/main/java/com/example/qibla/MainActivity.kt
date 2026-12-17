@@ -2,6 +2,10 @@ package com.example.qibla
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.view.Gravity
+import android.widget.Button
+import android.widget.FrameLayout
 import android.content.pm.PackageManager
 import android.hardware.*
 import android.location.*
@@ -23,7 +27,13 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        view = CompassView(this); setContentView(view)
+        view = CompassView(this)
+        val button = Button(this).apply { text = "Prayer times"; setOnClickListener { showTimes() } }
+        setContentView(FrameLayout(this).apply {
+            addView(view)
+            addView(button, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = (48 * resources.displayMetrics.density).toInt() })
+        })
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         sensors = getSystemService(SENSOR_SERVICE) as SensorManager
         locations = getSystemService(LOCATION_SERVICE) as LocationManager
@@ -33,6 +43,23 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
         })
         if (!allowed()) requestPermissions(arrayOf(
             Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+    }
+
+    private fun showTimes(city: Int = getPreferences(MODE_PRIVATE).getInt("city", 0)) {
+        val prefs = getPreferences(MODE_PRIVATE)
+        val hanafi = prefs.getBoolean("hanafi", true)
+        prefs.edit().putInt("city", city).apply()
+        val (name, lat, lon) = cities[city]
+        AlertDialog.Builder(this)
+            .setTitle("$name, today")
+            .setMessage(prayerTimes(lat, lon, hanafi) +
+                "\n\nKarachi method, Asr: ${if (hanafi) "Hanafi" else "Shafi"}. Pakistan time.")
+            .setPositiveButton(cities[1 - city].first) { _, _ -> showTimes(1 - city) }
+            .setNeutralButton(if (hanafi) "Use Shafi Asr" else "Use Hanafi Asr") { _, _ ->
+                prefs.edit().putBoolean("hanafi", !hanafi).apply(); showTimes(city)
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun allowed() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==

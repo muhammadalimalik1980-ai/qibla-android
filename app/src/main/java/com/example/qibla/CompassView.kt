@@ -22,38 +22,53 @@ class CompassView(c: Context) : View(c) {
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        val cx = w / 2; val cy = h * .52f; val r = minOf(w * .40f, h * .26f)
+        val cx = w / 2; val cy = h * .50f; val r = minOf(w * .41f, h * .26f)
         val gold = Color.rgb(232, 193, 90)
-        c.drawColor(if (aligned) Color.rgb(20, 110, 70) else Color.rgb(14, 59, 54))
-        text(c, title, cx, h * .12f, w * .075f, Color.WHITE)
-        text(c, hint, cx, h * .17f, w * .042f, gold)
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(0f, 0f, 0f, h,
+            if (aligned) Color.rgb(24, 140, 88) else Color.rgb(16, 72, 66), Color.rgb(4, 22, 24), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, h, p)
+        p.shader = null
+        text(c, title, cx, h * .11f, w * .072f, Color.WHITE)
+        text(c, hint, cx, h * .16f, w * .04f, gold)
 
-        // fixed marker: the top of the phone
+        // dial face with a gold rim
+        p.style = Paint.Style.FILL; p.color = Color.argb(150, 0, 0, 0); c.drawCircle(cx, cy, r, p)
+        p.style = Paint.Style.STROKE; p.color = gold; p.strokeWidth = r * .05f; c.drawCircle(cx, cy, r, p)
+        p.strokeWidth = r * .008f; c.drawCircle(cx, cy, r * 1.07f, p)
+
+        // fixed pointer at the top of the phone
         p.style = Paint.Style.FILL; p.color = Color.WHITE
-        c.drawRect(cx - w * .008f, cy - r * 1.3f, cx + w * .008f, cy - r * 1.08f, p)
+        c.drawPath(Path().apply {
+            moveTo(cx, cy - r * 1.07f); lineTo(cx - r * .08f, cy - r * 1.24f); lineTo(cx + r * .08f, cy - r * 1.24f); close()
+        }, p)
 
         c.save(); c.rotate(-heading, cx, cy)
-        p.style = Paint.Style.STROKE; p.strokeWidth = w * .008f; p.color = Color.WHITE
-        c.drawCircle(cx, cy, r, p)
-        for (d in 0 until 360 step 15) {
+        for (d in 0 until 360 step 5) {
+            val major = d % 30 == 0
+            p.style = Paint.Style.STROKE; p.color = if (major) gold else Color.GRAY
+            p.strokeWidth = r * if (major) .016f else .006f
             c.save(); c.rotate(d.toFloat(), cx, cy)
-            c.drawLine(cx, cy - r, cx, cy - r * .93f, p); c.restore()
+            c.drawLine(cx, cy - r * .94f, cx, cy - r * if (major) .84f else .89f, p); c.restore()
         }
         listOf("N", "E", "S", "W").forEachIndexed { i, s ->
             c.save(); c.rotate(i * 90f, cx, cy)
-            text(c, s, cx, cy - r * .77f, w * .055f, Color.WHITE); c.restore()
+            text(c, s, cx, cy - r * .67f, r * .15f, if (i == 0) Color.rgb(255, 110, 90) else Color.WHITE); c.restore()
         }
         bearing?.let {
             c.rotate(it, cx, cy)
-            p.style = Paint.Style.STROKE; p.strokeWidth = w * .025f; p.color = gold
-            c.drawLine(cx, cy, cx, cy - r * .62f, p)
-            p.style = Paint.Style.FILL; p.color = Color.BLACK
-            val k = r * .14f
-            c.drawRect(cx - k, cy - r - k, cx + k, cy - r + k, p)
-            p.color = gold
-            c.drawRect(cx - k, cy - r - k * .45f, cx + k, cy - r - k * .1f, p)
+            p.style = Paint.Style.FILL; p.color = gold
+            c.drawPath(Path().apply {
+                moveTo(cx, cy - r * .58f); lineTo(cx + r * .09f, cy); lineTo(cx, cy + r * .2f); lineTo(cx - r * .09f, cy); close()
+            }, p)
+            // Kaaba marker on the rim
+            val k = r * .13f; val y = cy - r
+            p.color = Color.BLACK; c.drawRect(cx - k, y - k, cx + k, y + k, p)
+            p.color = gold; c.drawRect(cx - k, y - k * .5f, cx + k, y - k * .2f, p)
+            c.drawRect(cx + k * .2f, y + k * .2f, cx + k * .6f, y + k, p)
         }
         c.restore()
-        text(c, info, cx, h * .90f, w * .042f, Color.WHITE)
+        p.style = Paint.Style.FILL; p.color = Color.WHITE; c.drawCircle(cx, cy, r * .05f, p)
+        text(c, info, cx, h * .82f, w * .04f, Color.WHITE)
     }
 }
